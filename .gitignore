@@ -1,0 +1,29 @@
+# Local token ledger, saved key, diagnostics, sessions, exports
+data/
+exports/
+*.dpapi
+*.jsonl
+*.log
+
+# Old / private material must never enter this repository
+旧版_已停用/
+开源前背调与实施规划.md
+使用与验收.md
+验收*
+plugins/
+
+# Python and build output
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+release/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
