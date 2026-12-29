@@ -33,7 +33,7 @@ CSV 以 UTF-8 BOM 写入、CRLF 换行，列顺序固定为上面九列。JSON �
 ```json
 {
   "application": "查帐每一笔",
-  "version": "EveryToken Sidecar GUI 0.1.0",
+  "version": "EveryToken Sidecar GUI 0.1.1",
   "exported_at": "2026-12-28T00:00:00+08:00",
   "session": {"session_id": "demo", "started_ts": 0, "started_at": "2026-12-28T00:00:00+08:00"},
   "scope": "仅包含本次画布此刻筛选后可见的轮次；不可见记录不在本文件中。",
@@ -56,7 +56,7 @@ CSV 以 UTF-8 BOM 写入、CRLF 换行，列顺序固定为上面九列。JSON �
 }
 ```
 
-示例是手写的口径演示，不代表任何人的真实账单。`currency_note` 与 `session` 的具体文字/元信息随导出会话变化，字段以实际导出为准；本文件只描述 v0.1.0 的稳定字段。
+示例是手写的口径演示，不代表任何人的真实账单。`currency_note` 与 `session` 的具体文字/元信息随导出会话变化，字段以实际导出为准；本文件只描述 v0.1.1 的稳定字段。
 
 ## 本地数据
 

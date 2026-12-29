@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 SCHEMA_VERSION = 1
 CN_TZ = timezone(timedelta(hours=8), "Asia/Shanghai")
 PRICING_SNAPSHOT_ID = "deepseek-cny-2026-12-27"

@@ -8,10 +8,11 @@
 
 ## 安装
 
-1. 退出账本程序（如果开着）。
-2. 把本目录完整复制到 AstrBot 的 `data\plugins\astrbot_plugin_chazhang_tap`。
-3. 重启 AstrBot，或在 AstrBot 面板中重载插件。
-4. 启动 EveryToken Sidecar GUI，填 API Key，点“开始监听”。
+1. 下载发布页的 `EveryTokenAstrBotPlugin-0.1.1.zip`（不要解压）。
+2. 打开 AstrBot 的 Web 管理面板，进入 **插件** 页。
+3. 点右下角 **+** → **安装插件** → **从文件安装** → **选择文件**，选中刚下载的插件 ZIP。
+4. 按面板提示完成安装；若插件尚未生效，重启 AstrBot 或在面板里重载插件。
+5. 启动 EveryToken Sidecar GUI，填 API Key，点“开始监听”。
 
 本插件默认把事件写到 `%LOCALAPPDATA%\EveryTokenSidecarGUI\data\inbox\`，与主程序默认目录一致。你的 AstrBot 以别的 Windows 用户运行，或主程序设了 `EVERYTOKEN_HOME` 时，两边必须设同一个值才能对上；也可用插件支持的环境变量单独覆盖。
 

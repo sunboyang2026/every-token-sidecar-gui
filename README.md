@@ -1,10 +1,14 @@
-# 查帐每一笔 · EveryToken Sidecar GUI
+# Every token sidecar GUI
+
+**EveryToken Sidecar GUI — a Windows desktop app for a per-turn DeepSeek token ledger, with read-only DSH and AstrBot sidecar adapters.**
+
+**EveryToken Sidecar GUI —— Windows 桌面图形程序，按轮记录 DeepSeek Token 消耗，通过只读旁路对接 DSH 与 AstrBot。**
 
 **Every token. Every turn. One readable row.**
 
 给 DeepSeek 用户的一本本地 Token 逐轮账本：图形界面、旁路采集、不改你的请求。
 
-**v0.1.0 预览版，仅支持 Windows x64。** 本项目不是 DeepSeek 官方产品，与深度求索没有隶属、合作或背书关系；“DeepSeek”仅用于说明兼容的 API 与模型。
+**v0.1.1 预览版，仅支持 Windows x64。** 本项目不是 DeepSeek 官方产品，与深度求索没有隶属、合作或背书关系；“DeepSeek”仅用于说明兼容的 API 与模型。
 
 ## 它能做什么
 
@@ -20,7 +24,7 @@
 | 来源 | 采集方式 | 需要另装东西吗 |
 | --- | --- | --- |
 | DSH（DeepSeek Harness） | 只读 `~/.dsh/sessions` 下的会话日志，按轮统计 usage | 不用装 DSH 插件 |
-| AstrBot（QQ） | 随包附带的只读观察插件，在 AstrBot 进程内旁挂用量调用 | 需要把 `extensions\astrbot_plugin_chazhang_tap` 装到 AstrBot（见下文） |
+| AstrBot（QQ） | 在 AstrBot 进程内旁挂用量调用的只读观察插件 | 需要另装独立的 AstrBot 插件包（见下文） |
 
 两个适配器都不是 DeepSeek 的公开接口契约。DSH / AstrBot 升级后如果内部结构改变，需要更新适配器；欢迎带版本号报告问题。
 
@@ -28,14 +32,14 @@
 
 发布包是**自包含**的：解压后双击 `EveryTokenSidecarGUI.exe` 即可，不需要系统先装 Python，也不需要安装 PyYAML 或其它依赖。只支持 Windows x64；macOS、Linux 不能直接运行这个包。
 
-1. 从 GitHub Releases 下载 `EveryTokenSidecarGUI-0.1.0-win-x64.zip` 并解压到一个目录（不要直接在压缩包里运行）。
+1. 从 GitHub Releases 下载 `EveryTokenSidecarGUI-0.1.1-win-x64.zip` 并解压到一个目录（不要直接在压缩包里运行）。
 2. 双击 `EveryTokenSidecarGUI.exe`。首次打开是空白账本。
 3. 填入你日常在 DSH 或 AstrBot 里用的 DeepSeek API Key，点 **开始监听**。
 4. 正常聊天。DSH 的轮次会在回复写入会话日志后出现；装好 QQ 插件的 AstrBot 一轮会在回复结束后出现。
 5. 点 **停止监听** 结束本场（窗口保留，可继续导出）；点 **历史场次** 看以前的场次。
 6. 底部的 **导出 CSV**、**导出 JSON** 只导出当前画布看到的行；导出位置自己选。
 
-**没有 Python 的电脑能用吗？** 用这里的发布 ZIP，能。Python 已经打进包里了，对方电脑有没有 Python、是什么版本都不影响这个 exe。它仍然需要 Windows x64，且首发包还没有代码签名，可能出现 SmartScreen“未知发布者”，需要你自己判断是否运行。
+**没有 Python 的电脑能用吗？** 用这里的发布 ZIP，能。Python 已经打进包里了，对方电脑有没有 Python、是什么版本都不影响这个 exe。它仍然需要 Windows x64，且当前包还没有代码签名，可能出现 SmartScreen“未知发布者”，需要你自己判断是否运行。
 
 **新电脑第一次打开？** 它是账本，不是聊天客户端，也不会替你调用 DeepSeek。要先让 DSH / AstrBot 真正使用你填入的那个 Key 发消息，窗口里才会出现对应记录。Key 保存在本机 Windows 当前用户的加密存储里；换一台电脑或换 Windows 用户要重新填。导出的文件、账本不包含 Key 原文。
 
@@ -49,7 +53,12 @@ DSH 适配器读的是已落盘的 usage。开始监听之前已完成的轮次�
 
 ### AstrBot（QQ）
 
-把 `extensions\astrbot_plugin_chazhang_tap` 整个目录复制到你的 AstrBot `data\plugins\` 下，然后重启 AstrBot，或在能重载插件的版本里重载插件。本版在 AstrBot 4.29.4 实测；`metadata.yaml` 声明的最低版本是 4.29.0。
+QQ 来源的适配器是另一个 **AstrBot 插件 ZIP**，不包含在 Windows 主程序包中。用 AstrBot 面板自带的本地安装入口即可，不需要自己找插件目录：
+
+1. 从同一 Releases 页面下载 `EveryTokenAstrBotPlugin-0.1.1.zip`。
+2. 打开 AstrBot 的 Web 管理面板，进入 **插件** 页。
+3. 点右下角 **+** → **安装插件** → **从文件安装** → **选择文件**，选中刚下载的插件 ZIP。
+4. 按面板提示完成安装；若插件尚未生效，重启 AstrBot 或在面板里重载插件。本版在 AstrBot 4.29.4 实测；`metadata.yaml` 声明的最低版本是 4.29.0。
 
 插件只观察模型调用的 usage 并写入本机共享目录，不改路由或回复。安装后 AstrBot 的日志里会出现插件已加载、httpx 旁路已挂载的提示。没有安装它时，QQ 来源不会出现账目，DSH 来源不受影响。
 
@@ -118,12 +127,12 @@ $env:EVERYTOKEN_QQ_PLUGIN_DIR = (Join-Path (Get-Location) 'extensions\astrbot_pl
 .\.venv\Scripts\python.exe -m unittest sidecar.tests.test_qq_tap -v
 ```
 
-构建 Windows 包：安装 `PyInstaller>=6.16`，在仓库根目录运行 `powershell -NoProfile -File packaging\build.ps1 -Python <python.exe>`；产物在 `release\EveryTokenSidecarGUI\`。构建脚本会把 README、主许可证和第三方声明放进产物目录。
+构建 Windows 包：安装 `PyInstaller>=6.16`，在仓库根目录运行 `powershell -NoProfile -File packaging\build.ps1 -Python <python.exe>`；产物在 `release\EveryTokenSidecarGUI\`。构建脚本会把 README、主许可证和第三方声明放进产物目录。AstrBot 插件独立打包：运行 `python packaging\build_astrbot_plugin.py`。
 
 ```text
 sidecar/          主程序：Tk 界面、账本/定价、DSH 日志读取、DPAPI Key 存储、测试
-extensions/       AstrBot QQ 适配器源码（随发布 ZIP 提供）
-packaging/        PyInstaller spec 与 Windows 构建脚本
+extensions/       AstrBot QQ 适配器源码（用于构建独立插件 ZIP）
+packaging/        PyInstaller spec、Windows 构建脚本与插件 ZIP 打包脚本
 docs/             架构、数据口径
 ```
 
