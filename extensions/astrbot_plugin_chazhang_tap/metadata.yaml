@@ -1,7 +1,7 @@
 name: "astrbot_plugin_chazhang_tap"
 display_name: "查帐每一笔 · 只读用量旁路"
 author: "Sunboyang2026"
-version: "0.1.1"
+version: "0.2.0"
 desc: "只读观察 AstrBot 每次 chat/completions 的实际 usage，按用户可见一轮归并写入 qq_turns.jsonl。不改路由、不改回复、不保存正文。"
 repo: ""
 astrbot_version: ">=4.29.0"

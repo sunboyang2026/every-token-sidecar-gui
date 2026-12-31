@@ -1,22 +1,25 @@
 # Every token sidecar GUI
 
-**EveryToken Sidecar GUI — a Windows desktop app for a per-turn DeepSeek token ledger, with read-only DSH and AstrBot sidecar adapters.**
+**EveryToken Sidecar GUI — a Windows desktop app that shows DSH and QQ (AstrBot) DeepSeek token usage and estimated cost side by side in one window.**
 
-**EveryToken Sidecar GUI —— Windows 桌面图形程序，按轮记录 DeepSeek Token 消耗，通过只读旁路对接 DSH 与 AstrBot。**
+**EveryToken Sidecar GUI —— Windows 桌面图形程序：在同一个窗口里并排查看 DSH 与 QQ（AstrBot）两侧的 DeepSeek Token 用量和估算花费。**
 
 **Every token. Every turn. One readable row.**
 
 给 DeepSeek 用户的一本本地 Token 逐轮账本：图形界面、旁路采集、不改你的请求。
 
-**v0.1.1 预览版，仅支持 Windows x64。** 本项目不是 DeepSeek 官方产品，与深度求索没有隶属、合作或背书关系；“DeepSeek”仅用于说明兼容的 API 与模型。
+**v0.2.0 预览版，仅支持 Windows x64。** 本项目不是 DeepSeek 官方产品，与深度求索没有隶属、合作或背书关系；“DeepSeek”仅用于说明兼容的 API 与模型。
+
+> 同一个轻量小程序同时查看 QQ 与 DSH 两侧的 Token 和估算花费，各填各的 Key，不再来回切换页面。
 
 ## 它能做什么
 
 - **图形化**：Windows 桌面程序（Tk），打开就是窗口；不用浏览器、不用命令行。
 - **每一笔**：一次用户可见的回复算一轮。同一轮里的多次模型调用合并成一行，不是简单按 HTTP 请求计数。
 - **旁路**：不设代理、不换 api_base、不装根证书、不改请求、不改回复。停止记录或关掉窗口，DSH 和 QQ 照常聊天。
-- **只看你填的 Key**：API Key 必填。界面按本机 Key 的不可逆指纹筛选，不把 Key 原文写进账本或导出文件。
-- **所见即所导**：画布只显示当前场次、当前 Key 的轮次；CSV / JSON 只导出画布当前可见的内容。
+- **两侧各填各的 Key**：DSH 侧、QQ（AstrBot）侧各有一个 API Key 输入框；至少填一侧才能开始。每侧只显示与该侧 Key 指纹匹配的轮次，不把 Key 原文写进账本或导出文件。
+- **一个窗口看两侧**：DSH 与 QQ 的轮次按时间列在同一张画布里，顶部有两侧合计和各自的轮数、Token、估算花费；不再需要来回切两个页面。
+- **所见即所导**：画布只显示当前场次、已填 Key 对应侧的轮次；CSV / JSON 只导出画布当前可见的内容。
 - **看得懂**：每行有时间、来源、模型、未命中输入、命中输入、输出、总 Token、命中率、估算人民币。
 
 支持的来源：
@@ -32,16 +35,18 @@
 
 发布包是**自包含**的：解压后双击 `EveryTokenSidecarGUI.exe` 即可，不需要系统先装 Python，也不需要安装 PyYAML 或其它依赖。只支持 Windows x64；macOS、Linux 不能直接运行这个包。
 
-1. 从 GitHub Releases 下载 `EveryTokenSidecarGUI-0.1.1-win-x64.zip` 并解压到一个目录（不要直接在压缩包里运行）。
+1. 从 GitHub Releases 下载 `EveryTokenSidecarGUI-0.2.0-win-x64.zip` 并解压到一个目录（不要直接在压缩包里运行）。
 2. 双击 `EveryTokenSidecarGUI.exe`。首次打开是空白账本。
-3. 填入你日常在 DSH 或 AstrBot 里用的 DeepSeek API Key，点 **开始监听**。
-4. 正常聊天。DSH 的轮次会在回复写入会话日志后出现；装好 QQ 插件的 AstrBot 一轮会在回复结束后出现。
+3. 在 **DSH 侧** 和 **QQ 侧（AstrBot）** 填入各自实际使用的 DeepSeek API Key（只用一侧就填一侧），点 **开始监听**。
+4. 正常聊天。DSH 的轮次会在回复写入会话日志后出现；装好 QQ 插件的 AstrBot 一轮会在回复结束后出现。两侧账目会出现在同一个画布里。
 5. 点 **停止监听** 结束本场（窗口保留，可继续导出）；点 **历史场次** 看以前的场次。
 6. 底部的 **导出 CSV**、**导出 JSON** 只导出当前画布看到的行；导出位置自己选。
 
 **没有 Python 的电脑能用吗？** 用这里的发布 ZIP，能。Python 已经打进包里了，对方电脑有没有 Python、是什么版本都不影响这个 exe。它仍然需要 Windows x64，且当前包还没有代码签名，可能出现 SmartScreen“未知发布者”，需要你自己判断是否运行。
 
-**新电脑第一次打开？** 它是账本，不是聊天客户端，也不会替你调用 DeepSeek。要先让 DSH / AstrBot 真正使用你填入的那个 Key 发消息，窗口里才会出现对应记录。Key 保存在本机 Windows 当前用户的加密存储里；换一台电脑或换 Windows 用户要重新填。导出的文件、账本不包含 Key 原文。
+**新电脑第一次打开？** 它是账本，不是聊天客户端，也不会替你调用 DeepSeek。要先让 DSH / AstrBot 真正使用对应一侧填入的 Key 发消息，窗口里才会出现记录。Key 分别保存在本机 Windows 当前用户的加密存储里；换一台电脑或换 Windows 用户要重新填。导出的文件、账本不包含 Key 原文。
+
+**从 v0.1.x 升级：** 新版会先尝试读取旧的单 Key；只有指纹与旧账或当前 DSH Key 对得上的那一侧才会自动填入，另一侧请手动填。迁移成功后旧密文保留为 `data\key.dpapi.pre-v0.2.bak`，确认不再需要回退后可自行删除。
 
 ## 来源设置
 
@@ -55,7 +60,7 @@ DSH 适配器读的是已落盘的 usage。开始监听之前已完成的轮次�
 
 QQ 来源的适配器是另一个 **AstrBot 插件 ZIP**，不包含在 Windows 主程序包中。用 AstrBot 面板自带的本地安装入口即可，不需要自己找插件目录：
 
-1. 从同一 Releases 页面下载 `EveryTokenAstrBotPlugin-0.1.1.zip`。
+1. 从同一 Releases 页面下载 `EveryTokenAstrBotPlugin-0.2.0.zip`。
 2. 打开 AstrBot 的 Web 管理面板，进入 **插件** 页。
 3. 点右下角 **+** → **安装插件** → **从文件安装** → **选择文件**，选中刚下载的插件 ZIP。
 4. 按面板提示完成安装；若插件尚未生效，重启 AstrBot 或在面板里重载插件。本版在 AstrBot 4.29.4 实测；`metadata.yaml` 声明的最低版本是 4.29.0。
@@ -76,7 +81,7 @@ QQ 来源的适配器是另一个 **AstrBot 插件 ZIP**，不包含在 Windows 
 | 总Token | 未命中 + 命中 + 输出 |
 | 命中率 | 命中 ÷（命中 + 未命中）× 100%；没有输入时为 0 |
 | 估算人民币 | 按北京时间的高峰/空闲价与对应模型的公开单价计算，保留 9 位小数 |
-| 来源 | `DSH` 或 `QQ`；同一个 Key 下两者都可见，不按来源筛选 |
+| 来源 | `DSH` 或 `QQ`；每侧按各自填入的 Key 指纹匹配，不按来源筛选，来源仍显示在列里 |
 | 轮 / 次 | 画布中的“轮”是一行；“次”是这几轮合并的实际模型调用次数 |
 
 价格是离线快照（`deepseek-cny-2026-12-27`），不是 DeepSeek 账单。官方改价、免费额度、优惠券、余额扣减、不同账单币种等以 DeepSeek 为准。模型名不在快照里时，轮次仍会记录 Token，金额显示为“未全收录”并标明估算不完整。详细口径见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)。
@@ -89,13 +94,14 @@ QQ 来源的适配器是另一个 **AstrBot 插件 ZIP**，不包含在 Windows 
 data/
   sessions/       每次点“开始监听”的逐轮账本（JSONL）
   state.json      当前场次、时间、Key 指纹（不是 Key）
-  key.dpapi        Windows DPAPI 加密的 Key，仅当前 Windows 用户可解密
+  keys/dsh.dpapi   DSH 侧的 Key 密文（Windows DPAPI，本机当前用户可解密）
+  keys/qq.dpapi    QQ（AstrBot）侧的 Key 密文（Windows DPAPI，本机当前用户可解密）
   inbox/          QQ 适配器写入的轮次事件
   logs/           QQ 适配器诊断日志
 exports/          默认导出位置
 ```
 
-账本不记录对话正文，也不记录 API Key 原文。DPAPI 密文离开本机/当前用户后不能直接解密，所以拷贝导出文件不会带走 Key。删除 `%LOCALAPPDATA%\EveryTokenSidecarGUI` 即可清掉本机账本、Key 密文和场次；已导出的 CSV / JSON 请自己另行处理。详见 [PRIVACY.md](PRIVACY.md)。
+账本不记录对话正文，也不记录 API Key 原始值。DPAPI 密文离开本机/当前用户后不能直接解密，所以拷贝导出文件不会带走 Key。删除 `%LOCALAPPDATA%\EveryTokenSidecarGUI` 即可清掉本机账本、Key 密文和场次；已导出的 CSV / JSON 请自己另行处理。详见 [PRIVACY.md](PRIVACY.md)。
 
 ## 已知边界
 

@@ -26,7 +26,7 @@ except ImportError:
 
 
 APP_TITLE = "查帐每一笔"
-APP_SUBTITLE = f"{core.APP_NAME_EN}  ·  本地旁路  ·  一轮一账  ·  数据只留在这一台电脑"
+APP_SUBTITLE = f"{core.APP_NAME_EN}  ·  DSH + QQ 双侧旁路  ·  一轮一账  ·  数据只留在这一台电脑"
 
 BG = "#f3eee5"
 CARD = "#fffdf8"
@@ -95,8 +95,9 @@ class SidecarApp:
         self._row_labels: list[tk.Label] = []
         self._closed = False
 
-        self.key_store = keystore.KeyStore(core.KEY_PATH)
-        self.key_var = tk.StringVar(value="")
+        self.key_stores = {side: keystore.KeyStore(core.key_path(side)) for side in core.KEY_SIDES}
+        self.key_vars = {side: tk.StringVar(value="") for side in core.KEY_SIDES}
+        self.keyfps = {side: "" for side in core.KEY_SIDES}
         self.auto_scroll_var = tk.BooleanVar(value=True)
         self.status_var = tk.StringVar(value="尚未开始")
         self.notice_var = tk.StringVar(value="")
@@ -125,10 +126,13 @@ class SidecarApp:
         self.font_small = tkfont.Font(family=FONT, size=9)
 
     def _load_initial(self) -> None:
-        try:
-            self.key_var.set(self.key_store.load())
-        except Exception:
-            self.key_var.set("")
+        for side in core.KEY_SIDES:
+            try:
+                self.key_vars[side].set(self.key_stores[side].load())
+            except Exception:
+                self.key_vars[side].set("")
+        if not any(self.key_vars[side].get() for side in core.KEY_SIDES):
+            self._migrate_legacy_key()
         state = core.read_state()
         recovered: str | None = None
         if state.get("active"):
@@ -144,6 +148,49 @@ class SidecarApp:
                 recovered = sessions[0]["path"]
         if recovered:
             self._set_session(recovered)
+
+    def _migrate_legacy_key(self) -> None:
+        """One-time migration from v0.1.x's single key file.
+
+        Assign the old key only to the side(s) whose existing usage rows (or
+        current DSH credential) match its fingerprint.  Never copy a DSH key
+        into the QQ slot merely because the old UI had only one slot.
+        """
+        try:
+            legacy = keystore.KeyStore(core.KEY_PATH).load()
+        except Exception:
+            return
+        if not legacy:
+            return
+        fp = core.fingerprint(legacy)
+        sides: set[str] = set()
+        try:
+            if dsh_log.current_dsh_keyfp().strip().lower() == fp:
+                sides.add("dsh")
+        except Exception:
+            pass
+        try:
+            for meta in core.list_sessions():
+                for row in core.read_turns(meta.get("path")):
+                    if row.get("keyfp") == fp and row.get("source") in core.KEY_SIDES:
+                        sides.add(str(row["source"]))
+        except Exception:
+            pass
+        if not sides:
+            sides.add("dsh")
+        migrated_paths = []
+        for side in sides:
+            self.key_vars[side].set(legacy)
+            try:
+                self.key_stores[side].save(legacy)
+                migrated_paths.append(side)
+            except Exception:
+                pass
+        if migrated_paths:
+            try:
+                core.KEY_PATH.replace(core.KEY_PATH.with_name("key.dpapi.pre-v0.2.bak"))
+            except OSError:
+                pass
 
     def _set_session(self, path: str | Path | None) -> None:
         self.session_path = str(path) if path else None
@@ -188,34 +235,49 @@ class SidecarApp:
         self.history_btn = self._button(actions, "历史场次", self.show_history)
         self.history_btn.pack(side="left")
 
-        # Key 卡
-        keycard = tk.Frame(outer, bg=CARD, highlightbackground=LINE, highlightthickness=1)
-        keycard.pack(fill="x", pady=(16, 10))
-        top = tk.Frame(keycard, bg=CARD)
-        top.pack(fill="x", padx=17, pady=(12, 0))
-        tk.Label(top, text="DeepSeek API Key", bg=CARD, fg=INK, font=self.font_section).pack(side="left")
-        tk.Label(top, text="必填 · 启动后记住 · 本机加密保存", bg=CARD, fg=ACCENT, font=self.font_small).pack(side="left", padx=(10, 0))
-        self.key_hint = tk.Label(top, text="", bg=CARD, fg=GOOD, font=self.font_small)
-        self.key_hint.pack(side="right")
-
-        row = tk.Frame(keycard, bg=CARD)
-        row.pack(fill="x", padx=17, pady=(8, 4))
-        self.key_entry = tk.Entry(
-            row, textvariable=self.key_var, show="•", font=("Microsoft YaHei UI", 11),
-            bg="#fffdf7", fg=INK, insertbackground=INK, relief="flat",
-            highlightthickness=1, highlightcolor=ACCENT, highlightbackground=LINE,
-        )
-        self.key_entry.pack(side="left", fill="x", expand=True, ipady=7)
-        tk.Label(
-            keycard, text="只用于开始监听、匹配请求与筛选；保存走 Windows 当前用户加密。导出文件和账本不写 Key 原文。",
-            bg=CARD, fg=MUTED, font=self.font_small, justify="left",
-        ).pack(anchor="w", padx=17, pady=(0, 9))
+        # 两侧各一把 Key，各管各的来源；同一个窗口同时显示两侧账目。
+        keys_area = tk.Frame(outer, bg=BG)
+        keys_area.pack(fill="x", pady=(16, 10))
+        keys_area.columnconfigure(0, weight=1, uniform="keycol")
+        keys_area.columnconfigure(1, weight=1, uniform="keycol")
+        self.key_entries: dict[str, tk.Entry] = {}
+        self.key_hints: dict[str, tk.Label] = {}
+        self.side_stat_labels: dict[str, tk.Label] = {}
+        for col, (side, title) in enumerate((
+            ("dsh", "DSH 侧 · API Key"),
+            ("qq", "QQ 侧（AstrBot）· API Key"),
+        )):
+            keycard = tk.Frame(keys_area, bg=CARD, highlightbackground=LINE, highlightthickness=1)
+            keycard.grid(row=0, column=col, sticky="nsew", padx=((0, 8) if col == 0 else (8, 0)))
+            top = tk.Frame(keycard, bg=CARD)
+            top.pack(fill="x", padx=15, pady=(10, 0))
+            tk.Label(top, text=title, bg=CARD, fg=INK, font=self.font_section).pack(side="left")
+            self.key_hints[side] = tk.Label(top, text="", bg=CARD, fg=GOOD, font=self.font_small)
+            self.key_hints[side].pack(side="right")
+            row = tk.Frame(keycard, bg=CARD)
+            row.pack(fill="x", padx=15, pady=(6, 3))
+            entry = tk.Entry(
+                row, textvariable=self.key_vars[side], show="•", font=("Microsoft YaHei UI", 11),
+                bg="#fffdf7", fg=INK, insertbackground=INK, relief="flat",
+                highlightthickness=1, highlightcolor=ACCENT, highlightbackground=LINE,
+            )
+            entry.pack(side="left", fill="x", expand=True, ipady=6)
+            self.key_entries[side] = entry
+            tk.Label(
+                keycard, text="必填一侧或两侧 · 各管各的来源 · 本机 DPAPI 加密保存",
+                bg=CARD, fg=MUTED, font=self.font_small, justify="left",
+            ).pack(anchor="w", padx=15)
+            self.side_stat_labels[side] = tk.Label(
+                keycard, text="本侧可见：—", bg=CARD, fg=INK, font=self.font_row_bold,
+                anchor="w", justify="left",
+            )
+            self.side_stat_labels[side].pack(anchor="w", fill="x", padx=15, pady=(3, 9))
 
         # 当前场次摘要
         stats = tk.Frame(outer, bg=CARD, highlightbackground=LINE, highlightthickness=1)
         stats.pack(fill="x", pady=(0, 10))
         self.stat_labels: list[tk.Label] = []
-        for i, title in enumerate(("当前可见", "总 Token", "缓存命中率", "估算人民币（非账单）")):
+        for i, title in enumerate(("两侧合计可见", "总 Token", "缓存命中率", "估算人民币（非账单）")):
             cell = tk.Frame(stats, bg=CARD)
             cell.pack(side="left", fill="both", expand=True, padx=(17 if i == 0 else 12), pady=8)
             tk.Label(cell, text=title, bg=CARD, fg=MUTED, font=self.font_small).pack(anchor="w")
@@ -270,7 +332,14 @@ class SidecarApp:
 
         right = tk.Frame(footer, bg=BG)
         right.pack(side="right", anchor="e")
-        tk.Label(right, text="只导出当前画布看到的内容", bg=BG, fg=MUTED, font=self.font_small).pack(side="left", padx=(0, 8))
+        # Pack the export controls before the flexible status text: on a
+        # high-DPI 1320 px window the long status text must yield space to
+        # both buttons instead of pushing "导出 JSON" off the window.
+        left.pack_forget()
+        right.pack_forget()
+        right.pack(side="right", anchor="e")
+        left.pack(side="left", fill="x", expand=True)
+        tk.Label(right, text="仅导出当前画布内容", bg=BG, fg=MUTED, font=self.font_small).pack(side="left", padx=(0, 8))
         self.csv_btn = self._button(right, "导出 CSV", lambda: self.export("csv"))
         self.csv_btn.pack(side="left", padx=(0, 6))
         self.json_btn = self._button(right, "导出 JSON", lambda: self.export("json"))
@@ -294,10 +363,11 @@ class SidecarApp:
         )
 
     def _bind_events(self) -> None:
-        self.key_var.trace_add("write", self._on_key_changed)
+        for side in core.KEY_SIDES:
+            self.key_vars[side].trace_add("write", self._on_key_changed)
+            self.key_entries[side].bind("<Return>", lambda _e: self.start())
         self.root.bind("<MouseWheel>", self._on_mousewheel)
         self.root.bind("<Control-s>", lambda _e: self.export("csv"))
-        self.key_entry.bind("<Return>", lambda _e: self.start())
         self.canvas.bind("<Enter>", lambda _e: self.canvas.focus_set())
 
     def _on_canvas_configure(self, event) -> None:
@@ -314,8 +384,8 @@ class SidecarApp:
             pass
 
     # ---------- 状态 / 重绘 ----------
-    def _keyfp(self) -> str:
-        key = self.key_var.get().strip()
+    def _keyfp(self, side: str) -> str:
+        key = self.key_vars[side].get().strip()
         return core.fingerprint(key) if key else ""
 
     def _on_key_changed(self, *_args) -> None:
@@ -328,18 +398,20 @@ class SidecarApp:
 
     def _apply_key_filter(self) -> None:
         self._key_after = None
-        key = self.key_var.get().strip()
-        if key:
+        for side in core.KEY_SIDES:
+            key = self.key_vars[side].get().strip()
             try:
-                self.key_store.save(key)
+                if key:
+                    self.key_stores[side].save(key)
+                else:
+                    self.key_stores[side].clear()
             except Exception:
                 pass
         self._refresh_all()
 
     def _refresh_all(self) -> None:
-        key = self.key_var.get().strip()
-        self.keyfp = core.fingerprint(key) if key else ""
-        self.visible_rows = core.filter_by_key(self.all_turns, self.keyfp)
+        self.keyfps = {side: self._keyfp(side) for side in core.KEY_SIDES}
+        self.visible_rows = core.filter_by_keys(self.all_turns, self.keyfps)
         self._render_rows()
         self._update_stats()
         self._update_controls()
@@ -355,11 +427,11 @@ class SidecarApp:
             child.destroy()
         self._row_labels = []
         if not self.visible_rows:
-            hint = "这一场还没有这条 Key 的用量记录。"
+            hint = "这一场还没有填入的 Key 对应的用量记录。"
             if not self.session_path:
-                hint = "还没有场次。填好 API Key，点「开始监听」开第一场。"
-            elif not self.key_var.get().strip():
-                hint = "填好 API Key 才能看账、筛账和导出。"
+                hint = "还没有场次。在 DSH / QQ 侧填入各自的 API Key，点「开始监听」开第一场。"
+            elif not any(self.key_vars[side].get().strip() for side in core.KEY_SIDES):
+                hint = "填好 DSH 或 QQ 侧的 API Key 才能看账、筛账和导出。"
             tk.Label(
                 self.inner, text=hint, bg=CARD, fg=MUTED, font=self.font_sub,
                 pady=66, wraplength=900, justify="center",
@@ -408,17 +480,29 @@ class SidecarApp:
             self.stat_labels[3].config(text="未全收录")
         else:
             self.stat_labels[3].config(text=f"¥{s['estimated_cost_cny']:.9f}")
-        key = self.key_var.get().strip()
-        if key:
-            self.key_hint.config(text=f"已填 · 指纹 {self.keyfp[:12]}…", fg=GOOD)
-        else:
-            self.key_hint.config(text="未填 Key", fg=BAD)
+        for side in core.KEY_SIDES:
+            key = self.key_vars[side].get().strip()
+            if key:
+                self.key_hints[side].config(text=f"已填 · {self.keyfps[side][:12]}…", fg=GOOD)
+            else:
+                self.key_hints[side].config(text="未填 Key", fg=BAD)
+            side_rows = [r for r in self.visible_rows if r.get("source") == side]
+            side_s = core.summary(side_rows)
+            if not key:
+                text = "本侧未填 Key · 不显示"
+            elif side_s["estimated_cost_cny"] is None:
+                text = f"本侧 {side_s['turns']} 轮 · {side_s['total']:,} Token · 部分未定价"
+            else:
+                text = (f"本侧 {side_s['turns']} 轮 · {side_s['total']:,} Token · "
+                        f"估算 ¥{side_s['estimated_cost_cny']:.9f}")
+            self.side_stat_labels[side].config(text=text)
 
     def _update_controls(self) -> None:
         self.start_btn.config(state=("disabled" if self.active else "normal"))
         self.stop_btn.config(state=("normal" if self.active else "disabled"))
         self.history_btn.config(state=("disabled" if self.active else "normal"))
-        self.key_entry.config(state=("readonly" if False else "normal"))
+        for entry in self.key_entries.values():
+            entry.config(state=("readonly" if False else "normal"))
         if self.active:
             start = float(self.session_meta.get("started_ts") or time.time())
             elapsed = max(0, int(time.time() - start))
@@ -430,7 +514,7 @@ class SidecarApp:
             self.status_label.config(fg=MUTED)
             if self.session_path:
                 when = str(self.session_meta.get("started_at") or "")[:19].replace("T", " ")
-                self.status_var.set(f"已停止 · 当前画布是 {when} 开始的场次；再点「开始监听」会新建一场并清空画布（本场仍保留）。")
+                self.status_var.set(f"已停止 · 当前是 {when} 开始的场次；再点「开始监听」会新开一场（本场仍保留）。")
             else:
                 self.status_var.set("尚未开始 · 填好 API Key 后点「开始监听」")
 
@@ -444,7 +528,7 @@ class SidecarApp:
                     self.session_path,
                     since_ts=float(self.session_meta.get("started_ts") or 0),
                     until_ts=now,
-                    keyfp=self.keyfp,
+                    keyfp=self.keyfps["dsh"],
                 )
             except Exception:
                 pass
@@ -468,16 +552,20 @@ class SidecarApp:
     def start(self) -> None:
         if self.active:
             return
-        key = self.key_var.get().strip()
-        if not key:
-            messagebox.showwarning("还差 API Key", "先填入你的 DeepSeek API Key，再点「开始监听」。")
-            self.key_entry.focus_set()
+        keys = {side: self.key_vars[side].get().strip() for side in core.KEY_SIDES}
+        if not any(keys.values()):
+            messagebox.showwarning("还差 API Key", "先在 DSH 或 QQ 侧填入对应的 DeepSeek API Key，再点「开始监听」。")
+            self.key_entries["dsh"].focus_set()
             return
-        try:
-            self.key_store.save(key)
-        except Exception as exc:
-            messagebox.showerror("Key 未能安全保存", f"没有开始监听。\n\n{exc}")
-            return
+        for side, key in keys.items():
+            try:
+                if key:
+                    self.key_stores[side].save(key)
+                else:
+                    self.key_stores[side].clear()
+            except Exception as exc:
+                messagebox.showerror("Key 未能安全保存", f"没有开始监听。\n\n{exc}")
+                return
         try:
             session = core.new_session()
         except Exception as exc:
@@ -489,7 +577,7 @@ class SidecarApp:
         self.all_turns = []
         self._file_sig = self._stat_sig()
         self._last_heartbeat = time.time()
-        core.write_active_state(session, self._keyfp())
+        core.write_active_state(session, self.keyfps)
         self.notice_var.set("新的一场已经开始；旧场已保存，可在「历史场次」里找。")
         self._refresh_all()
         # 开新场先清画布（不给旧场内容留在当前画面）
@@ -505,7 +593,7 @@ class SidecarApp:
                 self.session_path,
                 since_ts=float(self.session_meta.get("started_ts") or 0),
                 until_ts=time.time(),
-                keyfp=self.keyfp,
+                keyfp=self.keyfps["dsh"],
                 include_open=True,
             )
         except Exception:
@@ -612,9 +700,12 @@ class SidecarApp:
             if self.active:
                 self.stop()
             else:
-                key = self.key_var.get().strip()
-                if key:
-                    self.key_store.save(key)
+                for side in core.KEY_SIDES:
+                    key = self.key_vars[side].get().strip()
+                    if key:
+                        self.key_stores[side].save(key)
+                    else:
+                        self.key_stores[side].clear()
         except Exception:
             pass
         self._closed = True

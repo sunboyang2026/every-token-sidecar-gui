@@ -7,8 +7,9 @@ EveryToken Sidecar GUI 是离线桌面程序。它不登录 DeepSeek，不向任
 默认在 `%LOCALAPPDATA%\EveryTokenSidecarGUI`（可用 `EVERYTOKEN_HOME` 改到别处）：
 
 - `data/sessions/`：每次开始监听的逐轮账本。含时间、来源、模型、未命中/命中/输出 Token、合计、调用次数、Key 指纹和计费口径；**不含对话正文**。
-- `data/state.json`：当前场次编号、开始/停止时间、心跳、当前 Key 指纹。
-- `data/key.dpapi`：只在用户填写并开始监听后保存；用 Windows DPAPI 当前用户范围加密。只有当前 Windows 用户能解密；它不是可携带的加密文件。账本、CSV、JSON 不写 Key 原文，只写不可逆指纹的短前缀用于匹配。
+- `data/state.json`：当前场次编号、开始/停止时间、心跳、当前两侧的 Key 指纹。
+- `data/keys/dsh.dpapi`、`data/keys/qq.dpapi`：分别保存 DSH 侧与 QQ（AstrBot）侧的 Key，只在用户填写并开始监听后保存；用 Windows DPAPI 当前用户范围加密。只有当前 Windows 用户能解密；它们不是可携带的加密文件。账本、CSV、JSON 不写 Key 原文，只写不可逆指纹用于匹配。
+- `data/key.dpapi.pre-v0.2.bak`：从 v0.1.x 升级时自动迁移成功后留下的旧单 Key DPAPI 密文；不再需要回退时可删除。
 - `data/inbox/`：AstrBot QQ 适配器写入的轮次事件；含用量字段、时间、模型、来源与 Key 指纹，不含提示词或回复正文。
 - `data/logs/` 与 `data/raw_events/`：适配器诊断信息。诊断可能包含错误摘要、调用编号或来源标识，但设计上不写请求/回复正文或 Key；请勿将未检查的日志直接公开贴出。
 - `exports/`：你自己导出的 CSV / JSON。导出文件含当前画布可见行的汇总与明细，不含完整 Key。

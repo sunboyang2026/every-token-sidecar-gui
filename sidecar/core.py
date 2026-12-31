@@ -31,6 +31,7 @@ APP_NAME_EN = "EveryToken Sidecar GUI"
 APP_KIND = "sidecar"
 SCHEMA_VERSION = 1
 KEYFP_PREFIX = "chazhang-key-v1:"
+KEY_SIDES = ("dsh", "qq")
 
 
 def default_app_home() -> Path:
@@ -57,6 +58,14 @@ KEY_PATH = DATA_DIR / "key.dpapi"
 EXPORT_DIR = APP_HOME / "exports"
 RAW_EVENTS_DIR = DATA_DIR / "raw_events"
 INBOX_DIR = DATA_DIR / "inbox"
+
+
+def key_path(side: str) -> Path:
+    """Per-side DPAPI key file.  v0.2 stores two keys separately."""
+    side = side.strip().lower()
+    if side not in KEY_SIDES:
+        raise ValueError(f"unknown key side: {side!r}")
+    return DATA_DIR / "keys" / f"{side}.dpapi"
 
 
 def now_ts() -> float:
@@ -112,14 +121,20 @@ def _write_json_atomic(path: Path, obj: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-def write_active_state(session: dict[str, Any], keyfp: str) -> None:
+def write_active_state(session: dict[str, Any], keyfps: dict[str, str]) -> None:
+    """Write the active state without ever storing an API key in plaintext.
+
+    ``keyfps`` maps each source (``dsh`` / ``qq``) to the fingerprint of the
+    key typed into that side's field.  An unfilled side is stored as ``""``.
+    """
+    fps = {side: str(keyfps.get(side) or "").lower() for side in KEY_SIDES}
     _write_json_atomic(STATE_PATH, {
         "active": True,
         "session_id": session["session_id"],
         "path": str(Path(session["path"]).resolve()),
         "started_ts": float(session["started_ts"]),
         "started_at": iso_from_ts(float(session["started_ts"])),
-        "keyfp": keyfp,
+        "keyfps": fps,
         "heartbeat_ts": time.time(),
     })
 
@@ -368,6 +383,22 @@ def filter_by_key(rows: Iterable[dict[str, Any]], keyfp: str) -> list[dict[str, 
     if not keyfp:
         return []
     return [r for r in rows if r.get("keyfp") == keyfp]
+
+
+def filter_by_keys(rows: Iterable[dict[str, Any]], keyfps: dict[str, str]) -> list[dict[str, Any]]:
+    """Filter each source by its own key fingerprint, then keep visible rows.
+
+    DSH rows must match the DSH field and QQ rows must match the QQ field.
+    A blank field hides its side; if both sides use the same key, both match.
+    """
+    clean = {side: str(keyfps.get(side) or "").strip().lower() for side in KEY_SIDES}
+    if not any(clean.values()):
+        return []
+    return [
+        row for row in rows
+        if clean.get(str(row.get("source") or "").lower())
+        and row.get("keyfp") == clean.get(str(row.get("source") or "").lower())
+    ]
 
 
 def summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:

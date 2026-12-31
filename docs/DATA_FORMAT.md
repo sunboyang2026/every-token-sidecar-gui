@@ -18,7 +18,7 @@ sessions 下的账本是 JSONL（一行一个 JSON）。CSV/JSON 导出不包含
 
 CSV 以 UTF-8 BOM 写入、CRLF 换行，列顺序固定为上面九列。JSON 的顶层字段包括 `application`、`version`、`exported_at`、`session`（场次元信息）、`scope`、`summary`、`currency_note`、`pricing_snapshot` 与 `records`。`summary` 是扁平结构：`turns`、`calls`、`hit`、`miss`、`output`、`total`、`hit_rate`、`estimated_cost_cny`、`priced_turns`。`calls` 是该场次中一轮里的实际模型调用次数之和；某轮若不知道调用次数，按 0 计但不影响用量。只要有一轮费用为 null，`estimated_cost_cny` 就为 null（仍给出 `priced_turns`），不把不完整估值冒充总额。
 
-导出只包含当前画布此刻可见的行（按已填 Key 筛选、当前场次、当前顺序）；不可见行不在文件中。历史场次打开后可按同样规则导出。
+导出只包含当前画布此刻可见的行（按已填 DSH / QQ 各侧 Key 筛选、当前场次、当前顺序）；不可见行不在文件中。历史场次打开后可按同样规则导出。
 
 ## 金额计算
 
@@ -33,7 +33,7 @@ CSV 以 UTF-8 BOM 写入、CRLF 换行，列顺序固定为上面九列。JSON �
 ```json
 {
   "application": "查帐每一笔",
-  "version": "EveryToken Sidecar GUI 0.1.1",
+  "version": "EveryToken Sidecar GUI 0.2.0",
   "exported_at": "2026-12-28T00:00:00+08:00",
   "session": {"session_id": "demo", "started_ts": 0, "started_at": "2026-12-28T00:00:00+08:00"},
   "scope": "仅包含本次画布此刻筛选后可见的轮次；不可见记录不在本文件中。",
@@ -56,8 +56,8 @@ CSV 以 UTF-8 BOM 写入、CRLF 换行，列顺序固定为上面九列。JSON �
 }
 ```
 
-示例是手写的口径演示，不代表任何人的真实账单。`currency_note` 与 `session` 的具体文字/元信息随导出会话变化，字段以实际导出为准；本文件只描述 v0.1.1 的稳定字段。
+示例是手写的口径演示，不代表任何人的真实账单。`currency_note` 与 `session` 的具体文字/元信息随导出会话变化，字段以实际导出为准；本文件只描述 v0.2.0 的稳定字段。
 
 ## 本地数据
 
-详见 [PRIVACY.md](../PRIVACY.md)。账本不含提示词或回复正文；`key.dpapi` 是 Windows DPAPI 当前用户加密的密文；导出文件和账本只含 Key 不可逆指纹的短前缀/标识用于筛选。源代码或文档不预置任何真实 Key、个人路径、真实账本或截图。
+详见 [PRIVACY.md](../PRIVACY.md)。账本不含提示词或回复正文；`keys/dsh.dpapi` 与 `keys/qq.dpapi` 是 Windows DPAPI 当前用户加密的密文；导出文件和账本只含 Key 不可逆指纹用于筛选。源代码或文档不预置任何真实 Key、个人路径、真实账本或截图。

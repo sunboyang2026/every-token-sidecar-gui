@@ -48,6 +48,9 @@ class CoreTests(unittest.TestCase):
         self.assertEqual([r["turn_id"] for r in rows], ["a", "b", "c"])
         self.assertEqual([r["turn_id"] for r in core.filter_by_key(rows, "aa")], ["a", "c"])
         self.assertEqual(core.filter_by_key(rows, ""), [])
+        self.assertEqual(core.filter_by_keys(rows, {"dsh": "aa", "qq": "bb"}), [rows[0], rows[1]])
+        self.assertEqual([r["turn_id"] for r in core.filter_by_keys(rows, {"dsh": "aa", "qq": "aa"})], ["a", "c"])
+        self.assertEqual(core.filter_by_keys(rows, {"dsh": "", "qq": ""}), [])
         self.assertAlmostEqual(rows[0]["cost"], 0.00017892, places=9)
         self.assertEqual(rows[0]["calls"], 2)
         self.assertEqual(rows[1]["source_label"], "QQ")
@@ -85,10 +88,15 @@ class CoreTests(unittest.TestCase):
         self.assertNotIn("keyfp", payload["records"][0])
 
     def test_state_and_session_list(self):
-        core.write_active_state(self.session, "aa")
+        core.write_active_state(self.session, {"dsh": "aa", "qq": "bb"})
         st = core.read_state()
         self.assertTrue(st["active"])
-        self.assertEqual(st["keyfp"], "aa")
+        self.assertEqual(st["keyfps"], {"dsh": "aa", "qq": "bb"})
+        self.assertNotIn("keyfp", st)
+        self.assertEqual(core.key_path("dsh"), self.tmp / "keys" / "dsh.dpapi")
+        self.assertEqual(core.key_path("qq"), self.tmp / "keys" / "qq.dpapi")
+        with self.assertRaises(ValueError):
+            core.key_path("unknown")
         listed = core.list_sessions()
         self.assertEqual(listed[0]["turns"], 3)
         self.assertEqual(listed[0]["path"], str(self.path))

@@ -20,11 +20,11 @@ AstrBot 进程                      data/inbox/qq_turns.jsonl
 
 ## 各模块
 
-- `sidecar/core.py`：账本 JSONL 的读写、开始/停止场次、Key 指纹与筛选、一轮的合并与汇总、CSV/JSON 导出。它不依赖 Tk，可以单独测试。
+- `sidecar/core.py`：账本 JSONL 的读写、开始/停止场次、双侧 Key 指纹筛选、一轮的合并与汇总、CSV/JSON 导出。它不依赖 Tk，可以单独测试。
 - `sidecar/dsh_log.py`：只读 DSH zstd 压缩的会话日志。挑选开始时间之后的根轮次，合并其子代理调用，按 `(turn, step)` 去重；只保留 usage、模型、时间和必要标识。只读 `~/.dsh/.credentials.yaml` 计算当前 Key 指纹，不保存 YAML 内容。
-- `sidecar/keystore.py`：Windows DPAPI 当前用户加密/解密；未填写过 Key 时没有密文文件。
+- `sidecar/keystore.py`：Windows DPAPI 当前用户加密/解密；未填写过 Key 时没有密文文件。DSH 与 QQ 各用一个独立密文文件。
 - `sidecar/pricing.py`：离线价格快照与高峰/空闲价计算；没有网络调用。
-- `sidecar/app.py`：Tk 界面、字段展示、定时读 inbox、场次历史、文件保存对话框。
+- `sidecar/app.py`：Tk 界面、DSH / QQ 双侧 Key 输入与每侧小计、同屏账目、定时读 inbox、场次历史、文件保存对话框。两侧都在一张画布里，按各自的 Key 指纹筛选。
 - `extensions/astrbot_plugin_chazhang_tap/`：AstrBot 只读插件。`tap.py` 是纯标准库核心；`main.py` 是接入壳。
 
 ## “一轮一账”
